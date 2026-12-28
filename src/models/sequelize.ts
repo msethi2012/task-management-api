@@ -1,20 +1,30 @@
 import { Sequelize } from 'sequelize';
 
-/*
-export const sequelize = new Sequelize('task-management-api', 'root', 'mysql', {
-  host: 'localhost',
-  dialect: 'mysql',
-});
-*/
+/**
+ * Database connection.
+ *
+ * - When DATABASE_URL is set (e.g. mysql://user:password@host:3306/dbname) the API
+ *   connects to that MySQL database.
+ * - Otherwise it falls back to a local SQLite database so the API and tests run
+ *   without any external database or credentials.
+ *
+ * Credentials are never hard-coded; configure them through environment variables.
+ */
+const databaseUrl = process.env.DATABASE_URL?.trim();
 
-const connectionString = 'mysql://taskmanagementapi_doneaskhad:e1106c67f351a6423c7a6bb21b525d072fe48772@mda.h.filess.io:3307/taskmanagementapi_doneaskhad';
-
-export const sequelize = new Sequelize(connectionString, {
-  dialect: 'mysql',
-  dialectOptions: {
-    multipleStatements: true,
-  },
-});
+export const sequelize = databaseUrl
+  ? new Sequelize(databaseUrl, {
+      dialect: 'mysql',
+      dialectOptions: {
+        multipleStatements: true,
+      },
+      logging: false,
+    })
+  : new Sequelize({
+      dialect: 'sqlite',
+      storage: process.env.SQLITE_STORAGE?.trim() || ':memory:',
+      logging: false,
+    });
 
 export async function connectDatabase(): Promise<void> {
   try {
