@@ -1,18 +1,20 @@
 import request from 'supertest';
 import app from '../app';
-import  Task from '../models/taskModel';
+import Task from '../models/taskModel';
+import { sequelize } from '../models/sequelize';
+
 beforeAll(async () => {
-  // Perform any setup tasks, such as database initialization, before running tests
+  await sequelize.sync({ force: true });
 });
 
 afterAll(async () => {
-  // Perform any cleanup tasks, such as closing database connections, after all tests have run
+  await sequelize.close();
 });
 
-describe('POST /task', () => {
+describe('POST /api/task', () => {
   it('should create a new task', async () => {
     const response = await request(app)
-        .post('/task')
+        .post('/api/task')
         .send({
           title: 'Test Task',
           description: 'Test description',
@@ -26,7 +28,7 @@ describe('POST /task', () => {
 });
 
 
-describe('GET /task/:id', () => {
+describe('GET /api/task/:id', () => {
 
   it('should get a task by ID', async () => {
     const task = await Task.create({
@@ -39,10 +41,37 @@ describe('GET /task/:id', () => {
                 creationDate: new Date(),
                 dueDate: new Date()
     });
-    const response = await request(app).get(`/task/${task.id}`);
+    const response = await request(app).get(`/api/task/${task.id}`);
     expect(response.status).toBe(200);
     expect(response.body.title).toBe('Test Task');
   });
 });
 
+describe('existing task routes stay intact', () => {
+  it('lists tasks with pagination', async () => {
+    const response = await request(app).get('/api/tasks?page=1&limit=10');
+    expect(response.status).toBe(200);
+    expect(response.body.totalTasks).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(response.body.tasks)).toBe(true);
+  });
 
+  it('filters tasks by assignee and category', async () => {
+    const byAssignee = await request(app).get('/api/tasks/assignedTo?assignedTo=John Doe');
+    expect(byAssignee.status).toBe(200);
+    expect(byAssignee.body.length).toBeGreaterThanOrEqual(2);
+
+    const missing = await request(app).get('/api/tasks/category');
+    expect(missing.status).toBe(400);
+  });
+
+  it('updates and deletes a task', async () => {
+    const updated = await request(app).put('/api/task/2').send({ status: 'Completed' });
+    expect(updated.status).toBe(200);
+
+    const deleted = await request(app).delete('/api/task/2');
+    expect(deleted.status).toBe(204);
+
+    const gone = await request(app).get('/api/task/2');
+    expect(gone.status).toBe(404);
+  });
+});
