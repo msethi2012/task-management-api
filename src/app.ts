@@ -1,15 +1,28 @@
 import express, { Application, Request, Response, NextFunction } from 'express';
 import { json } from 'body-parser';
 import router from './routes/taskRoutes';
+import aiRouter from './ai/aiRoutes';
 import { sequelize } from './models/sequelize';
 
 const app: Application = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(json());
 
 // Routes
 app.use('/api', router);
+
+// AI Task Assistant & Smart Triage routes
+app.use('/api/ai', aiRouter);
+
+// Malformed JSON bodies -> structured 400 instead of a generic 500
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  if (err && (err.type === 'entity.parse.failed' || err instanceof SyntaxError)) {
+    res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON' } });
+    return;
+  }
+  next(err);
+});
 
 // Error handling middleware
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
@@ -17,14 +30,16 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   res.status(500).send('Something broke!');
 });
 
-// Start the server
-app.listen(PORT, async () => {
-  console.log(`Server is running on port ${PORT}`);
-  try {
-    await sequelize.sync({ force: false });
-    console.log('Database synced successfully');
-  } catch (error) {
-    console.error('Error syncing database:', error);
-  }
-});
+// Start the server only when executed directly (tests import the app without listening)
+if (require.main === module) {
+  app.listen(PORT, async () => {
+    console.log(`Server is running on port ${PORT}`);
+    try {
+      await sequelize.sync({ force: false });
+      console.log('Database synced successfully');
+    } catch (error) {
+      console.error('Error syncing database:', error);
+    }
+  });
+}
 export default app;
