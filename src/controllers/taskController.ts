@@ -1,9 +1,15 @@
 import { Request, Response } from 'express';
 import Task from '../models/taskModel';
+import { parsePagination, parseTaskId, sendValidationError, validateTaskPayload } from '../validation/taskInput';
 
 export async function createTask(req: Request, res: Response): Promise<void> {
+  const checked = validateTaskPayload(req.body, false);
+  if (!checked.ok) {
+    sendValidationError(res, checked.errors);
+    return;
+  }
   try {
-    const task = await Task.create(req.body);
+    const task = await Task.create(checked.value as any);
     res.status(201).json(task);
   } catch (error) {
     console.error(error);
@@ -12,10 +18,13 @@ export async function createTask(req: Request, res: Response): Promise<void> {
 }
 
 export async function getTaskById(req: Request, res: Response): Promise<void> {
+  const id = parseTaskId(req.params.id);
+  if (id === null) {
+    sendValidationError(res, ['id must be a positive integer']);
+    return;
+  }
   try {
-    const { id } = req.params;
     const task = await Task.findByPk(id);
-    console.log(task);
     if (task) {
       res.status(200).json(task);
     } else {
@@ -28,16 +37,26 @@ export async function getTaskById(req: Request, res: Response): Promise<void> {
 }
 
 export async function updateTask(req: Request, res: Response): Promise<void> {
+  const id = parseTaskId(req.params.id);
+  if (id === null) {
+    sendValidationError(res, ['id must be a positive integer']);
+    return;
+  }
+  const checked = validateTaskPayload(req.body, true);
+  if (!checked.ok) {
+    sendValidationError(res, checked.errors);
+    return;
+  }
   try {
-    const { id } = req.params;
-    const [updated] = await Task.update(req.body, {
-      where: { id: Number(id) },
-    });
-    if (updated) {
-      res.status(200).json({ message: 'Task updated successfully' });
-    } else {
+    const existing = await Task.findByPk(id);
+    if (!existing) {
       res.status(404).json({ message: 'Task not found' });
+      return;
     }
+    await Task.update(checked.value as any, {
+      where: { id },
+    });
+    res.status(200).json({ message: 'Task updated successfully' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Internal server error' });
@@ -45,10 +64,14 @@ export async function updateTask(req: Request, res: Response): Promise<void> {
 }
 
 export async function deleteTask(req: Request, res: Response): Promise<void> {
+  const id = parseTaskId(req.params.id);
+  if (id === null) {
+    sendValidationError(res, ['id must be a positive integer']);
+    return;
+  }
   try {
-    const { id } = req.params;
     const deleted = await Task.destroy({
-      where: { id: Number(id) },
+      where: { id },
     });
     if (deleted) {
       res.status(204).send();
@@ -72,21 +95,26 @@ export async function deleteTask(req: Request, res: Response): Promise<void> {
 }*/
 
 export async function getAllTasks(req: Request, res: Response): Promise<void> {
+  const paging = parsePagination(req.query);
+  if (!paging.ok) {
+    sendValidationError(res, paging.errors);
+    return;
+  }
+  const { page, limit } = paging;
   try {
-    const { page = 1, limit = 10 } = req.query;
-    const offset = (Number(page) - 1) * Number(limit);
+    const offset = (page - 1) * limit;
 
     const tasks = await Task.findAndCountAll({
       offset,
-      limit: Number(limit),
+      limit,
     });
 
-    const totalPages = Math.ceil(tasks.count / Number(limit));
+    const totalPages = Math.ceil(tasks.count / limit);
 
     res.status(200).json({
       totalTasks: tasks.count,
       totalPages,
-      currentPage: Number(page),
+      currentPage: page,
       tasks: tasks.rows,
     });
   } catch (error) {
