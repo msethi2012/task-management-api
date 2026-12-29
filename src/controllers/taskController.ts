@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import Task from '../models/taskModel';
-import { parsePagination, parseTaskId, sendValidationError, validateTaskPayload } from '../validation/taskInput';
+import { parseFilterValue, parsePagination, parseTaskId, sendValidationError, validateTaskPayload } from '../validation/taskInput';
 
 export async function createTask(req: Request, res: Response): Promise<void> {
   const checked = validateTaskPayload(req.body, false);
@@ -126,12 +126,12 @@ export async function getAllTasks(req: Request, res: Response): Promise<void> {
 
 export async function getTasksByAssignedTo(req: Request, res: Response): Promise<void> {
   try {
-    const { assignedTo } = req.query;
-    if (!assignedTo) {
+    const assignedTo = parseFilterValue(req.query.assignedTo);
+    if (assignedTo === null) {
       res.status(400).json({ message: 'Username parameter is required' });
       return;
     }
-    const tasks = await Task.findAll({ where: { assignedTo: assignedTo as string } });
+    const tasks = await Task.findAll({ where: { assignedTo } });
     res.status(200).json(tasks);
   } catch (error) {
     console.error(error);
@@ -141,12 +141,12 @@ export async function getTasksByAssignedTo(req: Request, res: Response): Promise
 
 export async function getTasksByCategory(req: Request, res: Response): Promise<void> {
   try {
-    const { category } = req.query;
-    if (!category) {
+    const category = parseFilterValue(req.query.category);
+    if (category === null) {
       res.status(400).json({ message: 'Category parameter is required' });
       return;
     }
-    const tasks = await Task.findAll({ where: { category: category as string } });
+    const tasks = await Task.findAll({ where: { category } });
     res.status(200).json(tasks);
   } catch (error) {
     console.error(error);

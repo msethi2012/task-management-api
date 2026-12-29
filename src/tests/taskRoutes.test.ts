@@ -64,6 +64,18 @@ describe('existing task routes stay intact', () => {
     expect(missing.status).toBe(400);
   });
 
+  it('rejects blank or repeated filter params', async () => {
+    const blank = await request(app).get('/api/tasks/category?category=%20%20');
+    expect(blank.status).toBe(400);
+
+    const repeated = await request(app).get('/api/tasks/assignedTo?assignedTo=a&assignedTo=b');
+    expect(repeated.status).toBe(400);
+
+    const padded = await request(app).get('/api/tasks/assignedTo?assignedTo=%20John%20Doe%20');
+    expect(padded.status).toBe(200);
+    expect(padded.body.length).toBeGreaterThanOrEqual(2);
+  });
+
   it('updates and deletes a task', async () => {
     const updated = await request(app).put('/api/task/2').send({ status: 'Completed' });
     expect(updated.status).toBe(200);

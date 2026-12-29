@@ -115,6 +115,17 @@ export function parsePagination(query: Request['query']): { ok: true; page: numb
   return { ok: true, page, limit };
 }
 
+/**
+ * Reads a single filter value such as ?assignedTo or ?category.
+ * Returns null when the param is missing, blank, repeated (?x=a&x=b) or too long.
+ */
+export function parseFilterValue(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim();
+  if (!value || value.length > 255) return null;
+  return value;
+}
+
 export function sendValidationError(res: Response, errors: string[]): void {
   res.status(400).json({ message: 'Validation failed', errors });
 }
