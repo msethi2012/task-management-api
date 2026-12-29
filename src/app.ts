@@ -9,6 +9,16 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(json());
 
+// Liveness/readiness probe: reports whether the database answers
+app.get('/health', async (_req, res) => {
+  try {
+    await sequelize.authenticate();
+    res.status(200).json({ status: 'ok', database: 'up', uptimeSeconds: Math.round(process.uptime()) });
+  } catch (error) {
+    res.status(503).json({ status: 'degraded', database: 'down' });
+  }
+});
+
 // Routes
 app.use('/api', router);
 
