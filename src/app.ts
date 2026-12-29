@@ -3,10 +3,12 @@ import { json } from 'body-parser';
 import router from './routes/taskRoutes';
 import aiRouter from './ai/aiRoutes';
 import { sequelize } from './models/sequelize';
+import { requestLogger } from './middleware/requestLogger';
 
 const app: Application = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+app.use(requestLogger);
 app.use(json());
 
 // Liveness/readiness probe: reports whether the database answers
